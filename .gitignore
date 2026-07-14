@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-server/
+data/
+!data/.gitkeep
+!data/archive/
+*.log
+sync/sync.env
+sync/staging/
+paper_trading_data_TV/
+docs/
+.claude/settings.local.json
+.claude/scheduled_tasks.lock

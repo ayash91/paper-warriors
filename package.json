@@ -1,0 +1,16 @@
+{
+  "name": "paper-warriors",
+  "private": true,
+  "version": "0.0.0",
+  "license": "MIT",
+  "workspaces": [
+    "dashboard"
+  ],
+  "scripts": {
+    "fetch": "bash sync/run-sync.sh",
+    "setup": "bash sync/run-sync.sh --login",
+    "dashboard": "npm run dashboard -w dashboard",
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}

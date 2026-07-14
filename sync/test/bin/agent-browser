@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Stub `agent-browser` CLI for sync/test/run-tests.sh. Never touches a real
+# browser — behavior is driven entirely by env vars so steps.sh/run-sync.sh/
+# heal() can be exercised deterministically.
+#
+# Controls:
+#   AB_STUB_MODE          success (default) | logged-out | drift |
+#                         daemon-unreachable | fail-third-export
+#   AB_STUB_STATE_DIR     scratch dir for call counters (required)
+#   AB_STUB_FIX_AFTER     if set, fail-third-export style failures stop
+#                         recurring once this file exists (used by heal tests
+#                         to simulate a healer that "fixed" the script)
+
+set -uo pipefail
+
+MODE="${AB_STUB_MODE:-success}"
+STATE_DIR="${AB_STUB_STATE_DIR:?AB_STUB_STATE_DIR must be set}"
+mkdir -p "$STATE_DIR"
+COUNTER_FILE="$STATE_DIR/download-count"
+
+# Drop leading `--session <name>` (steps.sh always calls through `ab()`, which
+# prepends this).
+if [ "${1:-}" = "--session" ]; then
+  shift 2
+fi
+
+cmd="${1:-}"
+shift || true
+
+case "$cmd" in
+  connect)
+    if [ "$MODE" = "daemon-unreachable" ]; then
+      echo "connect: could not reach CDP endpoint" >&2
+      exit 1
+    fi
+    exit 0
+    ;;
+  eval)
+    js="${1:-}"
+    case "$js" in
+      *is_authenticated*)
+        # Mirrors real agent-browser eval semantics: raw booleans print
+        # unquoted; a missing/undefined value JSON-serializes to "null",
+        # never the literal word "undefined" (see steps.sh's comment).
+        case "$MODE" in
+          logged-out) echo "false" ;;
+          drift) echo "null" ;;
+          *) echo "true" ;;
+        esac
+        ;;
+      *"Trade with your broker"*)
+        echo "yes"
+        ;;
+      *"Balance history"*)
+        echo "y"
+        ;;
+      *paper_trading*)
+        # broker_connected()'s check — stub always reports "already
+        # connected" so U1's steps.sh tests exercise the straightforward
+        # path (matches this harness's existing scope: connect-flow
+        # retry/flakiness is a live-only concern, not unit-testable here).
+        echo "true"
+        ;;
+      *)
+        echo ""
+        ;;
+    esac
+    exit 0
+    ;;
+  open | wait | find | click)
+    exit 0
+    ;;
+  download)
+    outfile="${2:-}"
+    count=0
+    [ -f "$COUNTER_FILE" ] && count="$(cat "$COUNTER_FILE")"
+    count=$((count + 1))
+    echo "$count" > "$COUNTER_FILE"
+    if [ "$MODE" = "fail-third-export" ] && [ "$count" -eq 3 ] && [ ! -f "${AB_STUB_FIX_AFTER:-/nonexistent}" ]; then
+      echo "download: simulated failure on export #$count" >&2
+      exit 1
+    fi
+    echo "stub,csv,row" > "$outfile"
+    exit 0
+    ;;
+  *)
+    exit 0
+    ;;
+esac
